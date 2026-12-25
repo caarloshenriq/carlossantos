@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="{{ .Site.Language.Locale }}" style="font-size: {{ .Site.Params.rootFontSize | default "100%" }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="author" content="{{ .Site.Params.author }}">
+  {{ if .Description }}
+  <meta name="description" content="{{ .Description }}">
+  {{ else if and .IsPage .Summary }}
+  <meta name="description" content="{{ .Summary }}">
+  {{ else }}
+  <meta name="description" content="{{ .Site.Params.description }}">
+  {{ end }}
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ "images/apple-touch-icon.png" | relURL }}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ "images/favicon-32x32.png" | relURL }}">
+  <link rel="icon" type="image/png" sizes="16x16" href="{{ "images/favicon-16x16.png" | relURL }}">
+  {{ if .Keywords }}
+  <meta name="keywords" content='{{ delimit .Keywords " " }} {{ delimit .Site.Params.keywords " " }}'>
+  {{ else }}
+  <meta name="keywords" content='{{ delimit .Site.Params.keywords " " }}'>
+  {{ end }}
+  {{ if or .Params.math .Site.Params.math }}{{ partial "math.html" . }}{{ end }}
+  {{ .Site.Params.buymeacoffee.code | safeHTML }}
+  {{ template "_internal/opengraph.html" . }}
+  <link rel="canonical" href="{{ .Permalink }}">
+  {{ range .AlternativeOutputFormats -}}
+  {{ printf `<link rel="%s" type="%s" href="%s" title="%s" />` .Rel .MediaType.Type .Permalink $.Site.Title | safeHTML }}
+  {{ end -}}
+  {{ template "_internal/schema.html" . }}
+  {{ $common := dict "transpiler" "dartsass" "targetPath" "css/common.css" }}
+  {{ with resources.Get "sass/layouts/common.scss" | toCSS $common | postCSS | minify | fingerprint }}
+  <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous">
+  {{ end }}
+  {{ $content := dict "transpiler" "dartsass" "targetPath" "css/content.css" }}
+  {{ with resources.Get "sass/layouts/content.scss" | toCSS $content | postCSS | minify | fingerprint }}
+  <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous">
+  {{ end }}
+  {{ range .Site.Params.customCSS }}<link media="screen" rel="stylesheet" href="{{ . | relURL }}">{{ end }}
+  {{ if .IsHome }}<title>{{ .Site.Title }}</title>{{ else }}<title>{{ .Title }} - {{ .Site.Title }}</title>{{ end }}
+  {{ template "_internal/twitter_cards.html" . }}
+  {{ block "head" . }}{{ end }}
+</head>
+<body class="darkmode">
+  <div id="wrapper">
+    {{ partial "header.html" . }}
+    {{ block "main" . }}{{ end }}
+    {{ partial "footer.html" . }}
+  </div>
+  <script src='{{ "js/script.js" | relURL }}' defer></script>
+  {{ range .Site.Params.customJS }}<script src="{{ . | relURL }}" defer></script>{{ end }}
+  {{ template "_internal/google_analytics.html" . }}
+</body>
+</html>

@@ -29,6 +29,318 @@
   margin: 0 auto;
 }
 
+/* Site-wide responsive layout */
+.darkmode {
+  color-scheme: dark;
+}
+
+#wrapper {
+  width: min(100%, 1100px);
+  margin-inline: auto;
+  padding: 1.25rem clamp(1rem, 4vw, 3rem);
+}
+
+main,
+#main {
+  width: 100%;
+  max-width: 100%;
+  margin-inline: 0;
+}
+
+#header {
+  position: relative;
+  width: 100%;
+}
+
+#header > h1 {
+  max-width: 100%;
+  padding-inline: 3.25rem;
+  font-size: clamp(1.7rem, 5vw, 2.8rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.dark-mode-toggle {
+  top: 0.15rem;
+  right: 0;
+  padding: 0.35rem;
+}
+
+.dark-mode-toggle svg {
+  width: clamp(1.4rem, 5vw, 2rem);
+  height: auto;
+}
+
+#header > nav {
+  width: 100%;
+  max-width: 100%;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4rem 1.1rem;
+}
+
+#header > nav > .nav-bar-item {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+#header > nav > .nav-bar-item > a {
+  font-size: clamp(0.95rem, 2.5vw, 1.15rem);
+}
+
+.home-content {
+  width: 100%;
+  max-width: 720px;
+}
+
+.post-heading,
+#main > h1 {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.publish-metadata {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+  font-size: clamp(0.9rem, 2.5vw, 1rem) !important;
+}
+
+.publish-metadata > span {
+  white-space: nowrap;
+}
+
+#searchbox,
+#ddgSearch {
+  min-width: 0;
+  width: 100%;
+}
+
+#searchbox {
+  justify-content: flex-start;
+}
+
+#ddgSearch input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding-right: 2.5rem;
+}
+
+#main > .post-group > ul {
+  margin-left: 0;
+  padding-left: 0.8rem;
+}
+
+#main > .post-group a.post-link {
+  align-items: flex-start;
+  gap: 0.1rem 1rem;
+}
+
+#main > .post-group a.post-link time {
+  flex: 0 0 auto;
+  min-width: 0;
+  margin-left: 0;
+  white-space: nowrap;
+}
+
+.content p {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.content pre {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+}
+
+.content .toc {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.paginator {
+  gap: 1rem;
+}
+
+.paginator a {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#back-to-top {
+  max-width: calc(100% - 2rem);
+  margin: 1.5rem 0 1rem !important;
+}
+
+@media screen and (max-width: 600px) {
+  #wrapper {
+    padding: 1rem;
+  }
+
+  #header > h1 {
+    padding-inline: 2.5rem;
+  }
+
+  #header > nav {
+    column-gap: 0.8rem;
+  }
+
+  .home-content,
+  .content {
+    font-size: 1rem;
+  }
+
+  .recent-posts {
+    margin-left: 0;
+    padding-left: 0.7rem;
+  }
+
+  #main > .post-group a.post-link {
+    flex-direction: column;
+    gap: 0.1rem;
+    padding-block: 0.35rem;
+  }
+
+  #main > .post-group a.post-link time {
+    font-size: 0.85em;
+  }
+
+  #main .toc {
+    display: block;
+    padding: 0.75rem;
+  }
+
+  .warning {
+    font-size: 1rem;
+    padding: 0.8rem;
+  }
+}
+
+@media screen and (max-width: 360px) {
+  #wrapper {
+    padding-inline: 0.75rem;
+  }
+
+  #header > nav {
+    column-gap: 0.55rem;
+  }
+
+  #header > nav > .nav-bar-item > a {
+    font-size: 0.9rem;
+  }
+}
+
+/* Unlisted night-train page opened by the homepage title easter egg. */
+.night-rail-page {
+  width: min(100%, 920px);
+  margin: 1.25rem auto 2rem;
+  text-align: center;
+}
+
+.night-rail-kicker {
+  margin: 0 0 0.35rem;
+  color: var(--yellow);
+  font-family: sans-serif;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.night-rail-page > h1 {
+  margin: 0;
+  font-size: clamp(2rem, 7vw, 3.5rem);
+  letter-spacing: 0.015em;
+}
+
+.night-rail-intro {
+  max-width: 38rem;
+  margin: 0.65rem auto 1.8rem;
+  color: var(--fg2);
+  font-size: clamp(1rem, 2.5vw, 1.15rem);
+  text-align: center;
+}
+
+.night-rail-scene {
+  overflow: hidden;
+  margin: 0;
+  border: 1px solid var(--bg2);
+  border-radius: 8px;
+  background: #18252b;
+  box-shadow: 0 1rem 3.5rem rgb(0 0 0 / 22%);
+}
+
+.night-rail-art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.night-wheel {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: night-wheel-roll 9s linear infinite;
+}
+
+.night-wheel--middle {
+  animation-duration: 9.5s;
+}
+
+.night-steam {
+  transform-box: fill-box;
+  transform-origin: bottom left;
+  animation: night-steam-drift 4.8s ease-out infinite;
+}
+
+.night-rail-scene figcaption {
+  padding: 0.7rem 1rem 0.85rem;
+  color: #bdae93;
+  font-size: 0.9rem;
+  font-style: italic;
+}
+
+.night-rail-return {
+  display: inline-block;
+  margin-top: 1.3rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 4px;
+  color: var(--fg2);
+  font-size: 0.95rem;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.night-rail-return:hover,
+.night-rail-return:focus-visible {
+  color: var(--yellow);
+  background: var(--bg_s);
+}
+
+@keyframes night-wheel-roll {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes night-steam-drift {
+  0% { opacity: 0; transform: translate(0, 12px) scale(0.8); }
+  25% { opacity: 0.7; }
+  100% { opacity: 0; transform: translate(18px, -58px) scale(1.25); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .night-wheel,
+  .night-steam { animation: none; }
+}
+
+@media screen and (max-width: 600px) {
+  .night-rail-page { margin-top: 0.75rem; }
+  .night-rail-intro { margin-bottom: 1.2rem; }
+  .night-rail-scene { border-radius: 5px; }
+  .night-rail-scene figcaption { font-size: 0.8rem; }
+}
+
 /* Belt-and-suspenders responsive rules. The theme already
    constrains images/tables/pre inside `.content`, but the safety
    net here covers anything outside that wrapper too, so nothing
