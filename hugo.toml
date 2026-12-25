@@ -40,7 +40,7 @@ enableDuckDuckGoSearchBox = true
 enableInlineShortcodes = true
 
 customCSS = ["css/custom.css"]
-customJS = []
+customJS = ["js/dark-only.js"]
 
 footnote = """
 """
