@@ -2,3 +2,4 @@ public/
 .hugo_build.lock
 resources/_gen/
 node_modules/
+.DS_Store

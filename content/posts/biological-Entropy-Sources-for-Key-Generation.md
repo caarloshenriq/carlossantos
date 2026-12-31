@@ -7,7 +7,7 @@ description = "Can human blood seed a Bitcoin wallet? A look at biological entro
 math = true
 +++
 
-![A drop of blood falling toward a white die, watched by an old scholar](/images/biological-entropy/cover.png)
+![A drop of blood falling toward a white die, watched by an old scholar](/images/biological-entropy/cover.jpg)
 
 ## Introduction: 40 bits
 
@@ -141,7 +141,7 @@ But a hash cannot create entropy. If 32 bits go in, at most 32 come out, even th
 
 The first idea that comes up when people talk about "a key from blood" is to use something **exclusive** to the person: DNA, blood type, some biomarker. It feels secure because nobody else has it. But cryptographic security does not require exclusivity; it requires **unpredictability to the attacker**. These are different properties, and biometrics have the first without the second.
 
-![An old scholar examining fingerprints on an empty wine glass with a magnifying glass](/images/biological-entropy/wine-glass.png)
+![An old scholar examining fingerprints on an empty wine glass with a magnifying glass](/images/biological-entropy/wine-glass.jpg)
 
 ### Why DNA makes a terrible key
 
