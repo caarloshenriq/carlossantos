@@ -5,19 +5,18 @@ draft = false
 tags = ["bitcoin", "cryptography", "entropy", "randomness", "trng", "security", "rust"]
 description = "Can human blood seed a Bitcoin wallet? A look at biological entropy sources — from laser speckle in whole blood to synthetic DNA — how to measure them properly, and why biometric uniqueness is not cryptographic secrecy."
 math = true
+images = ["/images/biological-entropy/cover.jpg"]
 +++
 
 ![A drop of blood falling toward a white die, watched by an old scholar](/images/biological-entropy/cover.jpg)
 
 ## Introduction: 40 bits
 
-At the end of July 2026, bitcoin started vanishing from Coldcard hardware wallets. Losses passed $100 million. Coldcard is the kind of device people buy precisely so their keys never touch the internet, and in fact no device was hacked: the keys were rebuilt offline, from the seeds themselves.
+At the end of July 2026, bitcoin started vanishing from [Coldcard hardware wallets](https://coldcard.com/security/). Losses passed $100 million. Coldcard is the kind of device people buy precisely so their keys never touch the internet, and in fact no device was hacked: the keys were rebuilt offline, from the seeds themselves.
 
-The cause was a build mistake made in March 2021. A configuration flag meant to disable a software fallback was set to zero, and the check that should have honored it only tested whether the flag existed, not its value. From then on, seed generation silently used Yasmarang, a small pseudorandom generator built into MicroPython, seeded from the chip's ID and its clock, instead of the hardware random number generator sitting right there on the board. Coinkite estimates about 40 bits of entropy for the Mk2 and Mk3, and about 72 for newer models, against the 128 a 12-word seed is supposed to have. Nothing crashed and the seed words looked normal, so for five years nobody noticed. Users who had added at least 50 private dice rolls when creating their seed were not at risk.
+The cause was a build mistake made in March 2021. A configuration flag meant to disable a software fallback was set to zero, and the check that should have honored it only tested whether the flag existed, not its value. From then on, seed generation silently used Yasmarang, a small pseudorandom generator built into MicroPython, seeded from the chip's ID and its clock, instead of the hardware random number generator sitting right there on the board. [Coinkite estimates](https://blog.coinkite.com/entropy-technical-backgrounder) about 40 bits of entropy for the Mk2 and Mk3, and about 72 for newer models, against the 128 a 12-word seed is supposed to have. Nothing crashed and the seed words looked normal, so for five years nobody noticed. Users who had added at least 50 private dice rolls when creating their seed were not at risk.
 
-<!-- IMAGE 2 (optional): a sealed, generic hardware wallet (no real brand) with coins quietly leaking out of it, nobody touching it. -->
-
-It had happened before. In 2023, wallets created with the `bx seed` command of Libbitcoin Explorer (versions 3.0.0 through 3.6.0) were drained in what became known as Milk Sad (`CVE-2023-39910`). `bx seed` used the Mersenne Twister `mt19937`, seeded with 32 bits derived from the system clock. Whether the user asked for a 128 or 256-bit seed, the real space of possibilities had $2^{32} \approx 4.3$ billion elements. An ordinary gaming PC can search all of them in a matter of days. And in 2012, Heninger and colleagues scanned the entire internet and computed the RSA private keys of about 0.5% of TLS hosts, simply because those keys had been generated with insufficient entropy.
+It had happened before. In 2023, wallets created with the `bx seed` command of Libbitcoin Explorer (versions 3.0.0 through 3.6.0) were drained in what became known as [Milk Sad](https://milksad.info/disclosure.html) (`CVE-2023-39910`). `bx seed` used the Mersenne Twister `mt19937`, seeded with 32 bits derived from the system clock. Whether the user asked for a 128 or 256-bit seed, the real space of possibilities had $2^{32} \approx 4.3$ billion elements. An ordinary gaming PC can search all of them in a matter of days. And in 2012, [Heninger and colleagues](https://factorable.net/) scanned the entire internet and computed the RSA private keys of about 0.5% of TLS hosts, simply because those keys had been generated with insufficient entropy.
 
 The lesson is always the same: **the entire security of a key rests on the unpredictability of the process that generated it**. The algorithm can be flawless, the curve can be sound, the implementation can be audited. If the starting number is predictable, none of that matters.
 
@@ -29,11 +28,11 @@ This post starts from a deliberately strange question: **can we generate cryptog
 
 A pseudorandom number generator (PRNG) is a deterministic function: given the same seed, it produces exactly the same sequence. Its security depends entirely on the seed being unpredictable. A true random number generator (TRNG) obtains bits from a nondeterministic physical process, such as thermal noise, radioactive decay, or the motion of fluids.
 
-In practice, serious systems combine the two. A well-known example is Cloudflare's LavaRand: cameras film a wall of lava lamps, and the images become entropy that is mixed with other sources and feeds the cryptographic generators of their servers. We will come back to it later in this post.
+In practice, serious systems combine the two. A well-known example is Cloudflare's [LavaRand](https://blog.cloudflare.com/lavarand-in-production-the-nitty-gritty-technical-details): cameras film a wall of lava lamps, and the images become entropy that is mixed with other sources and feeds the cryptographic generators of their servers. We will come back to it later in this post.
 
 NIST's `SP 800-90` series describes this pipeline in three documents:
 
-- `SP 800-90B`: the **entropy source**, that is, the physical noise source, the health tests, and the conditioning;
+- [`SP 800-90B`](https://doi.org/10.6028/NIST.SP.800-90B): the **entropy source**, that is, the physical noise source, the health tests, and the conditioning;
 - `SP 800-90A`: the **DRBG**, the deterministic generator that expands the seed;
 - `SP 800-90C`: how to **combine** the two into a complete generator.
 
@@ -48,35 +47,62 @@ The rest of this post is about the first half of that arrow.
 
 ### Which entropy?
 
-Let $X$ be a discrete random variable with distribution $P$. There are several ways to measure the "amount of uncertainty" in $X$.
+Entropy measures how hard something is to guess, in bits: $n$ bits of entropy is as hard as guessing one option out of $2^n$ equally likely ones. Real sources are rarely that tidy, though, so there are several ways to measure it. Two of them matter here.
 
-The **Shannon entropy**:
+**Shannon entropy** measures the _average_ surprise. Rare outcomes are very surprising, common ones barely at all, and Shannon averages the surprise over everything the source can produce:
 
 $$
 H(X) = -\sum_x P(x) \log_2 P(x)
 $$
 
-The family of **Rényi entropies**, for $\alpha \geq 0$, $\alpha \neq 1$:
+<details>
+<summary>Reading the formula</summary>
 
-$$
-H_\alpha(X) = \frac{1}{1-\alpha} \log_2 \sum_x P(x)^\alpha
-$$
+| Symbol | Meaning |
+| --- | --- |
+| $X$ | the source: a coin, a die, a camera sensor |
+| $P(x)$ | the chance of outcome $x$ |
+| $-\log_2 P(x)$ | the surprise of $x$, in bits: a 1 in 2 outcome is worth 1 bit, 1 in 4 is 2 bits, 1 in 256 is 8 bits |
+| $\sum_x$ | add over every possible outcome, weighting each surprise by how often it happens |
 
-And the limiting case $\alpha \to \infty$, the **min-entropy**:
+A fair coin gives $\tfrac{1}{2} \cdot 1 + \tfrac{1}{2} \cdot 1 = 1$ bit. A coin that lands heads 90% of the time gives $0.9 \cdot 0.15 + 0.1 \cdot 3.32 \approx 0.47$ bits.
+
+</details>
+
+**Min-entropy** ignores the average and looks only at the attacker's best single guess: always betting on the most likely outcome.
 
 $$
 H_\infty(X) = -\log_2 \max_x P(x)
 $$
 
-These measures satisfy $H_\infty(X) \leq H_2(X) \leq H(X)$, with equality only for the uniform distribution.
+<details>
+<summary>Reading the formula</summary>
 
-In cryptography, the right measure is $H_\infty$, because it has a direct operational meaning. If an attacker gets a **single** guess, the best strategy is to guess the most likely value, and the probability of success is:
+| Symbol | Meaning |
+| --- | --- |
+| $\max_x P(x)$ | the chance of the most likely outcome, which is the attacker's best guess |
+| $-\log_2$ | turns that chance into bits, as above |
+
+The same 90/10 coin: the best guess is "heads", right 90% of the time, so $-\log_2 0.9 \approx 0.15$ bits per flip. Shannon said 0.47.
+
+Going the other way, bits back into a chance: $P_{\text{guess}}(X) = \max_x P(x) = 2^{-H_\infty(X)}$. For 0.15 bits, $2^{-0.15} \approx 0.9$, the 90% we started with.
+
+</details>
+
+In cryptography, min-entropy is the one that counts. The attacker doesn't play the average: they start with the most likely guess. Shannon entropy measures the _average_ uncertainty; min-entropy measures the _worst case_, which is the case the attacker will exploit.
+
+<details>
+<summary>For the curious: Rényi entropies</summary>
+
+Shannon and min-entropy are the two ends of a family called **Rényi entropies**. A parameter $\alpha$ works like a pessimism dial:
 
 $$
-P_{\text{guess}}(X) = \max_x P(x) = 2^{-H_\infty(X)}
+H_\alpha(X) = \frac{1}{1-\alpha} \log_2 \sum_x P(x)^\alpha
 $$
 
-Shannon entropy measures the _average_ uncertainty. Min-entropy measures the _worst case_, which is the case the attacker will exploit.
+At $\alpha = 1$ you get Shannon (the average), at $\alpha = 2$ the collision entropy (the chance that two draws match), and as $\alpha \to \infty$ you get min-entropy (the worst case). The more pessimistic the measure, the smaller the number: $H_\infty(X) \leq H_2(X) \leq H(X)$, with equality only when every outcome is equally likely. For the 90/10 coin: 0.15, 0.29 and 0.47 bits.
+
+</details>
 
 **An example of how Shannon misleads.** Consider a 256-bit source that, with probability $1/2$, always returns zero and, with probability $1/2$, returns a value drawn uniformly from all $2^{256}$ possibilities (for simplicity, we ignore the overlap at zero). Its Shannon entropy is approximately:
 
@@ -94,7 +120,7 @@ An attacker who simply guesses "zero" wins half the time: a source with 128 bits
 
 ### How much is enough for Bitcoin?
 
-A private key on secp256k1 is a 256-bit scalar, but the curve provides only about 128 bits of security: Pollard's rho algorithm solves the discrete logarithm in roughly $\sqrt{n} \approx 2^{128}$ operations. That is why 12-word `BIP39` mnemonics carry 128 bits of entropy and 24-word ones carry 256.
+A private key on secp256k1 is a 256-bit scalar, but the curve provides only about 128 bits of security: Pollard's rho algorithm solves the discrete logarithm in roughly $\sqrt{n} \approx 2^{128}$ operations. It works like the birthday paradox: in a room of just 23 people, two probably share a birthday, because collisions show up after about the square root of the number of possibilities. That is why 12-word `BIP39` mnemonics carry 128 bits of entropy and 24-word ones carry 256.
 
 For comparison:
 
@@ -133,7 +159,7 @@ The catch is that this only holds if each bit is **independent** of the previous
 
 #### Hashing: concentrating, not creating
 
-In practice, most systems skip von Neumann and run the raw bits through a hash like `SHA-256`. That is legitimate: a hash concentrates the entropy spread across many weak bits into a short, uniform output. NIST's rule of thumb (`SP 800-90C`) is that to get $n$ bits of full entropy out, at least $n + 64$ bits of entropy must go in. For a 256-bit seed, that means 320 bits.
+In practice, most systems skip von Neumann and run the raw bits through a hash like `SHA-256`. That is legitimate: a hash concentrates the entropy spread across many weak bits into a short, uniform output. NIST's rule of thumb ([`SP 800-90C`](https://csrc.nist.gov/csrc/media/Presentations/2023/sp-800-90c-in-depth-and-revision/images-media/session-1-mckay-sp800-90c.pdf)) is that to get $n$ bits of full entropy out, at least $n + 64$ bits of entropy must go in. For a 256-bit seed, that means 320 bits.
 
 But a hash cannot create entropy. If 32 bits go in, at most 32 come out, even though the output looks like 256. That is Milk Sad in a nutshell: 32 bits stretched to look like 256. And the danger is that a hash always returns a full-length output: whether 256 bits of entropy went in or only 32, what comes out looks equally perfect. The only way to know what you have is to measure the input.
 
@@ -148,27 +174,45 @@ The first idea that comes up when people talk about "a key from blood" is to use
 - **It is not secret.** You leave DNA on cups, strands of hair, toothbrushes. The threat model is lost from the start: the "key" is scattered all over your environment.
 - **It is deterministic.** Measuring it again gives the same result. That is great for identification and terrible for a key: if a seed leaks, you generate a new one and move your funds; if your DNA leaks, you cannot get a new one.
 - **It is shared.** First-degree relatives share, on average, half of the variable genetic material. Your key partially leaks through your family tree.
-- **It has little real entropy.** According to the NHGRI, human DNA sequences are more than 99.9% identical across individuals, and that 0.1% difference is spread over the roughly 3 billion bases of the genome, which amounts to on the order of 3 million variable positions. Even those are not independent: nearby variants are inherited together (linkage disequilibrium), and the frequency of each variant in each population is known and published. The min-entropy conditioned on what an attacker knows (ancestry, relatives, public genetic databases) is far lower than "3 million positions" suggests.
+- **It has little real entropy.** According to the [NHGRI](https://www.genome.gov/about-genomics/fact-sheets/Participation-in-Genomic-Research), human DNA sequences are more than 99.9% identical across individuals, and that 0.1% difference is spread over the roughly 3 billion bases of the genome, which amounts to on the order of 3 million variable positions. Even those are not independent: nearby variants are inherited together (linkage disequilibrium), and the frequency of each variant in each population is known and published. The min-entropy conditioned on what an attacker knows (ancestry, relatives, public genetic databases) is far lower than "3 million positions" suggests.
 
 ### Fuzzy extractors: the formal treatment
 
-Cryptography has a formal answer to "how do you turn biometric data into keys": the **fuzzy extractors** of Dodis, Ostrovsky, Reyzin and Smith. They solve two real problems with biometrics: readings are **noisy** (no two measurements are ever identical) and **non-uniform**.
+Cryptography has a formal answer to "how do you turn biometric data into keys": the **fuzzy extractors** of [Dodis, Ostrovsky, Reyzin and Smith](https://arxiv.org/abs/cs/0602007). They solve two real problems with biometrics: readings are **noisy** (no two measurements are ever identical) and **non-uniform**.
 
 Take two photos of your face, even on the same phone a second apart: they will never be identical pixel by pixel. Run each through a hash and you get two completely unrelated outputs, since a hash is designed to turn any tiny difference into a totally different result. A fuzzy extractor sits before the hash and corrects the reading, so that both photos map to the same value.
 
 The construction has two parts. A **secure sketch** produces public information $s = \mathsf{SS}(w)$ that allows $w$ to be recovered exactly from any nearby $w'$, and an extractor turns $w$ into a nearly uniform key.
 
-The price shows up in the **average conditional min-entropy**:
+The catch is that this public helper data leaks part of the secret. Think of it as a correction note that anyone can read: the more errors it can fix, the more it gives away. In the classic _code-offset_ construction, the entropy left after publishing the sketch is at least:
+
+$$
+\tilde{H}_\infty(W \mid \mathsf{SS}(W)) \geq H_\infty(W) - (n - k)
+$$
+
+<details>
+<summary>Reading the formula</summary>
+
+| Symbol | Meaning |
+| --- | --- |
+| $W$ | the secret reading, for example a fingerprint turned into bits |
+| $\mathsf{SS}(W)$ | the public sketch, the "correction note" |
+| $H_\infty(W)$ | the min-entropy of the reading before anything is published |
+| $\tilde{H}_\infty(W \mid \mathsf{SS}(W))$ | the min-entropy left for an attacker who has seen the sketch |
+| $[n, k]$ | an error-correcting code whose codewords are $n$ bits long but carry only $k$ bits of information |
+| $n - k$ | the code's redundancy, the extra bits that let it fix errors, and exactly what leaks |
+
+A toy example: a 3-bit reading and a code with only two codewords, `000` and `111`, so $n = 3$ and $k = 1$. Before the sketch, the reading has 3 bits. After it, an attacker can narrow it down to two options: $3 - (3 - 1) = 1$ bit left.
+
+The tilde marks an _average_ min-entropy, defined as
 
 $$
 \tilde{H}_\infty(W \mid S) = -\log_2 \mathbb{E}_{s \leftarrow S}\left[ 2^{-H_\infty(W \mid S = s)} \right]
 $$
 
-In the classic _code-offset_ construction, with an $[n, k]$ linear code, publishing the sketch costs up to $n - k$ bits:
+In words: over every sketch that could be published, take the attacker's chance of guessing $W$ in one try, average those chances, and convert back to bits. It averages the _chance_, not the bits, so a few very revealing sketches are not hidden behind many harmless ones.
 
-$$
-\tilde{H}_\infty(W \mid \mathsf{SS}(W)) \geq H_\infty(W) - (n - k)
-$$
+</details>
 
 In other words: the more noise you need to tolerate, the more entropy you burn. And most importantly, **all of this machinery assumes that $W$ has enough min-entropy from the attacker's point of view**. It does nothing about $W$ being on the glass you left at the bar.
 
@@ -178,7 +222,7 @@ The argument of the previous section is against using biology as **identity**. B
 
 ### Synthetic DNA
 
-Meiser and colleagues (ETH Zurich, 2020) used the very molecule we just dismissed, in a different way. Instead of reading someone's DNA, they **synthesized** it: strands built letter by letter, with the chemistry picking A, C, G or T at random at each position. They then sequenced the result and turned it into bits.
+[Meiser and colleagues](https://doi.org/10.1038/s41467-020-19757-y) (ETH Zurich, 2020) used the very molecule we just dismissed, in a different way. Instead of reading someone's DNA, they **synthesized** it: strands built letter by letter, with the chemistry picking A, C, G or T at random at each position. They then sequenced the result and turned it into bits.
 
 The source is not perfect: G and T show up more often than A and C, and the bias drifts along the strand. So the bits go through the von Neumann extractor, and the output is validated with NIST's statistical tests.
 
@@ -186,17 +230,22 @@ It is the perfect illustration of this post's title: **the same DNA that is usel
 
 ### Blood in flow: speckle
 
-Yoon and colleagues (Scientific Reports, 2024) went straight to the point: they used **whole blood**. One detail the title leaves out: the blood comes **from rats**, drawn from the tail vein of Sprague Dawley rats. The blood flows through a 45 µm high microfluidic channel, a 532 nm green laser crosses the flow and forms a **speckle** pattern, which is filmed by an sCMOS camera at 1,250 frames per second.
+[Yoon and colleagues](https://doi.org/10.1038/s41598-024-58088-6) (Scientific Reports, 2024) went straight to the point: they used **whole blood**. One detail the title leaves out: the blood comes **from rats**, drawn from the tail vein of Sprague Dawley rats. The blood flows through a 45 µm high microfluidic channel, a 532 nm green laser crosses the flow and forms a **speckle** pattern, which is filmed by an sCMOS camera at 1,250 frames per second.
 
 Speckle is the grainy pattern you see when you point a laser pointer at a wall. Laser light is coherent: its waves march in step. When it passes through something rough, like a suspension of cells, each bit of light takes a slightly different path, and at every point of the camera they add up. In step, they make a bright spot; out of step, they cancel into a dark one. The result is a pattern of bright and dark grains that depends on the exact position of every cell.
-
-<!-- IMAGE 4: a green laser beam crossing a thin channel of flowing red blood cells, scattering into a grainy pattern of bright and dark dots on a screen. -->
 
 When there are many cells and their effects are fully random, the brightness of a pixel follows an exponential distribution: dark pixels are common, bright ones are rare. That makes a single pixel surprisingly hard to guess. With a mean brightness of 50 gray levels, its min-entropy is:
 
 $$
 H_\infty = -\log_2\left(1 - e^{-1/50}\right) \approx 5.66 \text{ bits per pixel}
 $$
+
+<details>
+<summary>Reading the formula</summary>
+
+Since dark pixels are the most common, the attacker's best guess is always "the darkest level". The term $1 - e^{-1/50}$ is the chance that a pixel with a mean brightness of 50 falls in that darkest level: about 2%. Applying min-entropy, $-\log_2 0.0198 \approx 5.66$ bits. That is roughly like guessing one value out of 50 equally likely ones, which makes sense: the pixel spreads over about 50 levels.
+
+</details>
 
 That number is misleading, for two reasons.
 
@@ -217,15 +266,28 @@ A CMOS sensor with the lens capped does not produce a perfectly black image. The
 - **Read noise**: approximately Gaussian, with standard deviation $\sigma_r$;
 - **Quantization** by the analog-to-digital converter.
 
-For a Poisson distribution with large mean $\lambda$, the mode has probability of about $1/\sqrt{2\pi\lambda}$, so:
+The more electrons a pixel collects on average, the more the count fluctuates, and the harder it is to guess. For a Poisson distribution with large mean $\lambda$, the most likely count has probability of about $1/\sqrt{2\pi\lambda}$, so:
 
 $$
 H_\infty \approx \tfrac{1}{2}\log_2(2\pi\lambda)
 $$
 
-With $\lambda = 100$ electrons, that is about 4.65 bits per pixel **at single-electron resolution**. The converter gain (several electrons per digital level) reduces this in practice.
+<details>
+<summary>Reading the formula</summary>
 
-Park and colleagues (IEEE Access, 2019) built a TRNG using only the dark noise of a CMOS sensor, with no light source or optics. Hughes and Gupta (UCSC) showed how to scale this kind of generator to gigabit rates. And Cloudflare's wall of lava lamps, LavaRand, films a chaotic scene with a camera and uses it as an **additional** entropy source for its production servers. Today it shares the job with wave machines in Lisbon, suspended rainbows in Austin, and double pendulums in London.
+| Symbol | Meaning |
+| --- | --- |
+| $\lambda$ | the average number of electrons a pixel collects in one exposure |
+| $1/\sqrt{2\pi\lambda}$ | the chance of the single most likely count, the attacker's best guess |
+| $\tfrac{1}{2}\log_2(2\pi\lambda)$ | that chance turned into bits, the same min-entropy formula as before |
+
+With $\lambda = 100$, the most likely count shows up only about 4% of the time ($1/\sqrt{2\pi \cdot 100} \approx 1/25$), which is about 4.65 bits.
+
+</details>
+
+This assumes **single-electron resolution**, though. The converter gain (several electrons per digital level) reduces it in practice.
+
+[Park and colleagues](https://doi.org/10.1109/ACCESS.2019.2926825) (IEEE Access, 2019) built a TRNG using only the dark noise of a CMOS sensor, with no light source or optics. Hughes and Gupta (UCSC) showed how to scale this kind of generator to gigabit rates. And Cloudflare's wall of lava lamps, LavaRand, films a chaotic scene with a camera and uses it as an **additional** entropy source for its production servers. Today it [shares the job](https://blog.cloudflare.com/harnessing-office-chaos/) with wave machines in Lisbon, suspended rainbows in Austin, and double pendulums in London.
 
 ### Scene versus sensor
 
@@ -255,7 +317,7 @@ I am not saying these sources are bad. Flowing blood and synthetic DNA may well 
 
 I don't have a lab, so the experiment is a simulation. But it starts from real data: images of actual blood smear slides. On top of them I simulate the laser, the motion of the cells, and the camera. The advantage is being able to switch each piece on and off and see where the entropy actually comes from.
 
-1. **Real cells.** I use BCCD, a public dataset with 364 images of blood smear slides. From its annotations I take the position and size of each red blood cell, so the cell geometry is not made up.
+1. **Real cells.** I use [BCCD](https://github.com/Shenggan/BCCD_Dataset), a public dataset with 364 images of blood smear slides. From its annotations I take the position and size of each red blood cell, so the cell geometry is not made up.
 
 2. **Laser.** Each red blood cell delays the light passing through it a little, more at the rim (which is thicker) and less at the center. A single layer of cells delays the light too little to form "real" speckle, so I stack 10 layers to mimic a volume of blood, as in Yoon's channel. The final pattern comes out of a Fourier transform:
 
@@ -263,11 +325,24 @@ I don't have a lab, so the experiment is a simulation. But it starts from real d
    I = \left|\mathcal{F}\left\{A \cdot e^{i\phi}\right\}\right|^2
    $$
 
+   <details>
+   <summary>Reading the formula</summary>
+
+   | Symbol | Meaning |
+   | --- | --- |
+   | $\phi$ | how much each point of the light is delayed by the cells in front of it |
+   | $e^{i\phi}$ | the light wave, shifted by that delay |
+   | $A$ | the aperture: 1 where light passes, 0 where it is blocked |
+   | $\mathcal{F}$ | the Fourier transform, which gives what the light looks like far away, at the camera |
+   | $\lvert \cdot \rvert^2$ | turns the light wave into the brightness the camera records |
+
+   </details>
+
 3. **Motion.** In every frame, the cells move a little, and I control how much. One important detail: the aperture the light passes through stays still. If all the blood moved together, the pattern would not change; it changes because different cells enter and leave the beam. This lets me measure the decorrelation time of each configuration instead of assuming it.
 
 4. **Camera.** On top of the ideal image, I apply the noise of a real sensor: photon noise, thermal noise, and read noise, and at the end I round everything to 8 bits.
 
-5. **Measurement.** I turn pixels into bits in three ways: the full pixel value, 1 bit per pixel as Yoon does, and that last one after von Neumann. Each sequence gets two estimates: the naive one, which only looks at the most common value, and the one from NIST's official tool, which runs every `SP 800-90B` estimator and keeps the lowest.
+5. **Measurement.** I turn pixels into bits in three ways: the full pixel value, 1 bit per pixel as Yoon does, and that last one after von Neumann. Each sequence gets two estimates: the naive one, which only looks at the most common value, and the one from [NIST's official tool](https://github.com/usnistgov/SP800-90B_EntropyAssessment), which runs every `SP 800-90B` estimator and keeps the lowest.
 
 The heart of the simulation, the laser step, fits in a few lines of Rust:
 
@@ -358,7 +433,7 @@ For almost every source, the naive estimate says the same thing: 60 to 75 sample
 
 Both papers evaluate the output after processing. To see what that hides, I ran each source through SHA256 in two ways: a plain hash of 32-byte blocks, and a chained hash, where each block also carries the previous hash, like a real entropy pool. Then I ran the NIST tool again.
 
-_A hash always fills the glass. Whether it is juice or water, you can only tell by looking at what went in._
+
 
 | Configuration       | Source | Plain hash | Chained pool |
 | ------------------- | ------ | ---------- | ------------ |
